@@ -1,0 +1,118 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ark-demo
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: pong-secret
+  namespace: ark-demo
+  labels:
+    app: pong
+    ark.io/deploy-group: pong
+type: Opaque
+stringData:
+  # 用于演示 Secret 环境变量注入（建议生产环境通过外部密管系统替换）
+  PONG_API_TOKEN: "ark-demo-pong-token"
+  # 用于演示 Secret 文件卷挂载
+  secret-note.txt: "loaded-from-k8s-secret"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pong
+  namespace: ark-demo
+  labels:
+    app: pong
+    ark.io/deploy-group: pong
+spec:
+  type: ClusterIP
+  selector:
+    ark.io/deploy-group: pong
+  ports:
+    - name: http
+      port: 8082
+      targetPort: 8082
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: pong
+  namespace: ark-demo
+  labels:
+    app: pong
+    ark.io/deploy-group: pong
+spec:
+  serviceName: pong
+  replicas: 1
+  selector:
+    matchLabels:
+      ark.io/deploy-group: pong
+  template:
+    metadata:
+      labels:
+        app: pong
+        ark.io/deploy-group: pong
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      containers:
+        # 容器名固定为 app，与 Ark 平台 StatefulSetWorkloadOperator 约定一致
+        - name: app
+          image: pong:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8082
+          env:
+            - name: SERVER_PORT
+              value: "8082"
+            - name: APP_VERSION
+              value: "1.0.0"
+            - name: PONG_REQUIRE_TOKEN
+              value: "true"
+            - name: PONG_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: pong-secret
+                  key: PONG_API_TOKEN
+            - name: PONG_SECRET_FILE
+              value: "/etc/pong/secret/secret-note.txt"
+            - name: JAVA_OPTS
+              value: "-Xms64m -Xmx192m -XX:MaxMetaspaceSize=96m -XX:+UseSerialGC"
+          volumeMounts:
+            - name: pong-secret-volume
+              mountPath: /etc/pong/secret
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 8082
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 8082
+            initialDelaySeconds: 20
+            periodSeconds: 15
+            timeoutSeconds: 3
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "128Mi"
+            limits:
+              cpu: "300m"
+              memory: "256Mi"
+      volumes:
+        - name: pong-secret-volume
+          secret:
+            secretName: pong-secret
+            items:
+              - key: secret-note.txt
+                path: secret-note.txt

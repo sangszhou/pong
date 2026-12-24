@@ -1,0 +1,15 @@
+package org.agc.pong;
+
+import org.agc.pong.config.PongProperties;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+
+@SpringBootApplication
+@EnableConfigurationProperties(PongProperties.class)
+public class PongApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(PongApplication.class, args);
+    }
+}

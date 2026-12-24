@@ -1,0 +1,13 @@
+spring:
+  application:
+    name: pong
+
+server:
+  port: ${SERVER_PORT:8082}
+
+pong:
+  app-version: ${APP_VERSION:1.0.0}
+  auth:
+    require-token: ${PONG_REQUIRE_TOKEN:true}
+    token: ${PONG_API_TOKEN:}
+    secret-file-path: ${PONG_SECRET_FILE:/etc/pong/secret/secret-note.txt}
